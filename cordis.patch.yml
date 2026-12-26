@@ -1,0 +1,4 @@
+# Whole agents as the brain of a chat. It does nothing until something registers a brain on `ctx.brains`.
+- insert:
+    - id: brains
+      name: '@agentry/brains'

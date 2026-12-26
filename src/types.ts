@@ -1,0 +1,55 @@
+/** What a brain is: a whole agent that answers a chat. Whoever knows how to start one registers it on `ctx.brains`. */
+
+export interface BrainModel {
+  id: string
+  name: string
+}
+
+/** Something the agent did or said on the way to its answer. It has happened already: nobody runs it again. */
+export type BrainStep = (
+  | { kind: 'call'; id: string; call: string; name: string; input: string; at: number }
+  | { kind: 'result'; id: string; call: string; output: string; failed?: boolean; at: number }
+  | { kind: 'said'; id: string; text: string; at: number }
+) & {
+  /** The call that started the agent's own helper this belongs to. */
+  parent?: string
+}
+
+export interface BrainQuestion {
+  /** The chat's DSH session. */
+  chat: string
+  model?: string
+  /** What the person wrote since this brain answered last. */
+  text: string
+  /** What was said meanwhile without this brain; for a new private session, the conversation so far. */
+  earlier?: string
+  /** The agent's private session to go on with; absent: start one. */
+  resume?: string
+  signal: AbortSignal
+}
+
+export interface BrainOut {
+  step(step: BrainStep): void
+  /** The agent's private session, as soon as it is known. */
+  session(id: string): void
+}
+
+export interface BrainUsage {
+  input: number
+  output: number
+  cached: number
+}
+
+export type BrainEnd =
+  | { ok: true; answer: string; usage?: BrainUsage }
+  /** `lost`: there is no such private session any more; the plugin asks once more, for a new one. `problem` is shown to the person. */
+  | { ok: false; problem: string; lost?: boolean }
+
+export interface Brain {
+  /** Lower case letters, digits and `-`, or `custom:<id>`. */
+  id: string
+  name: string
+  models?(): Promise<readonly BrainModel[]>
+  /** Resolves when the agent is done and nothing of it runs any more, also after `signal`. */
+  answer(question: BrainQuestion, out: BrainOut): Promise<BrainEnd>
+}

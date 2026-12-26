@@ -1,0 +1,47 @@
+/** What of a conversation goes to a brain: the words of the person and of whoever answered, never prompts, tools or notes of the harness. */
+import type { RequestMessage } from '@deepseek-ai/dsh-llm'
+
+/** User messages that a person or another agent wrote. The rest is context that the harness added. */
+const WRITTEN = new Set(['user', 'schedule', 'agent-message'])
+/** A block that a host added for its own model (Agentry marks them so). */
+const NOTE_FLAG = 'agentryNote'
+export const EARLIER_LIMIT = 20_000
+const CUT = '[The start is left out.]\n\n'
+
+export interface Asked {
+  text: string
+  earlier: string
+  /** The last message of the person, to know next time where the brain left off. */
+  last: string
+}
+
+const isWritten = (message: RequestMessage): boolean =>
+  message.role === 'user' && message.source !== undefined && WRITTEN.has(message.source.kind)
+
+const textOf = (message: RequestMessage): string => message.content
+  .flatMap(block => block.type === 'text' && (block as unknown as Record<string, unknown>)[NOTE_FLAG] !== true ? [block.text] : [])
+  .join('\n\n').trim()
+
+/**
+ * @param seen the last message this brain got; undefined: it knows nothing.
+ * @param isOwn whether a reply was this brain's.
+ * @returns undefined when `seen` is not in the conversation any more: the brain remembers what was taken out.
+ */
+export function asked(messages: readonly RequestMessage[], seen: string | undefined, isOwn: (message: RequestMessage) => boolean): Asked | undefined {
+  const at = seen === undefined ? -1 : messages.findIndex(message => String(message.id) === seen)
+  if (seen !== undefined && at < 0) return undefined
+  const since = messages.slice(at + 1)
+    .filter(message => isWritten(message) || (message.role === 'assistant' && !(seen !== undefined && isOwn(message))))
+  // What the person wrote after the last reply is the question; the rest was said before.
+  const from = since.findLastIndex(message => message.role === 'assistant') + 1
+  const fresh = since.slice(from)
+  const before = since.slice(0, from).flatMap((message) => {
+    const text = textOf(message)
+    return text === '' ? [] : [`${message.role === 'assistant' ? 'Assistant' : 'User'}: ${text}`]
+  }).join('\n\n')
+  return {
+    text: fresh.map(textOf).filter(text => text !== '').join('\n\n'),
+    earlier: before.length <= EARLIER_LIMIT ? before : CUT + before.slice(-EARLIER_LIMIT),
+    last: String(fresh.at(-1)?.id ?? ''),
+  }
+}
