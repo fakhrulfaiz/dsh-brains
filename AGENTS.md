@@ -1,4 +1,4 @@
-# Agentry Brains: guide for agents
+# DSH Brains: guide for agents
 
 A DeepSeek Harness (DSH) plugin, in TypeScript. `README.md` says what it does.
 

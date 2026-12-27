@@ -1,8 +1,8 @@
-# Agentry Brains
+# DSH Brains
 
 Use **Claude Code as the brain of a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) chat**: in the web page, in the terminal and from the SDK.
 
-You pick it in the model menu, like any other model. It answers with its own tools, in the folder of the chat. Its steps show in the chat, and it asks you before a risky command.
+A brain is who answers the chat here, not a memory. You pick it in the model menu, like any other model. It answers with its own tools, in the folder of the chat. Its steps show in the chat, and it asks you before a risky command.
 
 ![Claude Code answering in the DeepSeek Harness web page: it read and edited a file, started a helper, and now asks before it runs a command](docs/images/chat.png)
 
@@ -19,13 +19,13 @@ You pick it in the model menu, like any other model. It answers with its own too
 You need DeepSeek Harness `0.3.0-rc.4` or newer, Node 24, pnpm, and [Claude Code](https://code.claude.com/docs/en/setup), signed in (run `claude` once).
 
 ```sh
-git clone https://github.com/fakhrulfaiz/agentry-brains.git
-cd agentry-brains && pnpm install && cd ..
-dsh plugin --profile web add ./agentry-brains
+git clone https://github.com/fakhrulfaiz/dsh-brains.git
+cd dsh-brains && pnpm install && cd ..
+dsh plugin --profile web add ./dsh-brains
 dsh --profile web
 ```
 
-`pnpm install` also builds it. To take it out: `dsh plugin --profile web remove @agentry/brains`.
+`pnpm install` also builds it. To take it out: `dsh plugin --profile web remove dsh-brains`.
 
 ## Use it
 
@@ -48,7 +48,7 @@ Install it in the `headless` profile, then make it the model in `~/.dsh/profiles
 ```
 
 ```sh
-dsh plugin --profile headless add ./agentry-brains
+dsh plugin --profile headless add ./dsh-brains
 dsh --profile headless --permission-mode workspace-write "Fix the failing test"
 ```
 
@@ -85,7 +85,7 @@ All optional, in the `cordis.patch.yml` of your profile:
 
 ```yaml
 - id: brains-claude-code
-  name: '@agentry/brains/claude-code'
+  name: 'dsh-brains/claude-code'
   config:
     command: claude            # the program, if it is not on the PATH
     model: sonnet              # when the chat names no model
@@ -102,7 +102,7 @@ Use your own Claude plan for yourself only. If other people use your harness, us
 ```mermaid
 flowchart LR
   You([You]) --> H[DeepSeek Harness<br/>web · terminal · SDK]
-  H -- "model: brain/claude-code" --> B[Agentry Brains]
+  H -- "model: brain/claude-code" --> B[DSH Brains]
   B -- starts --> C[claude<br/>your sign-in, your folder]
   C -- steps and answer --> B
   B -- saved in the chat --> H
@@ -113,9 +113,9 @@ The package has three parts:
 
 | Part | What it does |
 |---|---|
-| `@agentry/brains` | The core: a model provider named `brain`. It knows no agent by itself. |
-| `@agentry/brains/claude-code` | Claude Code, with the program on this computer. |
-| `@agentry/brains/client` | The web part: draws saved steps with the harness's own rows. |
+| `dsh-brains` | The core: a model provider named `brain`. It knows no agent by itself. |
+| `dsh-brains/claude-code` | Claude Code, with the program on this computer. |
+| `dsh-brains/client` | The web part: draws saved steps with the harness's own rows. |
 
 A brain is not a subagent. A subagent does one job for whoever answers; a brain is the one who answers.
 

@@ -1,5 +1,5 @@
 {
-  "name": "@agentry/brains",
+  "name": "dsh-brains",
   "version": "0.1.0",
   "private": true,
   "description": "DeepSeek Harness plugin: a whole agent, such as Claude Code, answers a chat as its brain",

@@ -1,7 +1,7 @@
 # Whole agents as the brain of a chat.
 - insert:
     - id: brains
-      name: '@agentry/brains'
+      name: 'dsh-brains'
     # Claude Code, with the program and the sign-in of this computer. It steps aside when a host brings its own.
     - id: brains-claude-code
-      name: '@agentry/brains/claude-code'
+      name: 'dsh-brains/claude-code'

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2026-12-27: The package is now called `dsh-brains` (before: `@agentry/brains`). Change the name in your profile's `cordis.patch.yml`; saved chats stay as they are.
 - 2026-12-27: Works in any DeepSeek Harness, without Agentry. Claude Code is included, with the program and the sign-in of the computer: in the web page (model menu, steps, approvals, questions), in the terminal and from the SDK.
 - 2026-12-27: The access mode of the chat decides what Claude Code may do.
 - 2026-12-27: `register(brain, { isDefault: true })`: a brain that steps aside for the one a host brings.
