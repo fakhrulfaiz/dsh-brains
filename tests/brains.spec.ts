@@ -35,7 +35,8 @@ async function chat(...acts: Act[]) {
   const loop = await mountAgentLoopTestHarness(ctx)
   const agent = await loop.create('chat-1' as SessionId, { provider: 'brain', model: modelId('claude-code', 'sonnet') })
   const say = (text: string) => { agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })) }
-  return { ctx, agent, asked, other, say, idle: () => idle(ctx, agent), send: async (text: string) => { const done = idle(ctx, agent); say(text); await done } }
+  const wake = async (kind: string, text: string) => { const done = idle(ctx, agent); agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind } as never })); await done }
+  return { ctx, agent, asked, other, say, wake, idle: () => idle(ctx, agent), send: async (text: string) => { const done = idle(ctx, agent); say(text); await done } }
 }
 
 const idle = (ctx: Context, agent: Agent): Promise<void> => new Promise((resolve) => {
@@ -89,6 +90,15 @@ it('goes on in its private session, and hears what was said while another model 
   c.agent.model.select({ provider: 'brain', model: modelId('claude-code') })
   await c.send('What did it say?')
   expect(c.asked[2]).toMatchObject({ text: 'What did it say?', resume: 'native-1', earlier: 'User: What colour is the sky?\n\nAssistant: The sky is blue.' })
+})
+
+it('answers whatever woke the agent: a helper that finished, or something of a plugin it does not know', async () => {
+  const c = await chat(answers('Hello.'), answers('It is papaya.'), answers('Seen.'))
+  await c.send('Hi')
+  await c.wake('subagent-settled', 'Background subagent papaya finished: papaya')
+  expect(c.asked[1]).toMatchObject({ text: 'Background subagent papaya finished: papaya', resume: 'native-1' })
+  await c.wake('door-bell', 'Somebody rang.')
+  expect(c.asked[2]).toMatchObject({ text: 'Somebody rang.', resume: 'native-1' })
 })
 
 it('asks again with the whole conversation when the private session is gone', async () => {

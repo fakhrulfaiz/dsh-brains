@@ -1,8 +1,10 @@
 /** What of a conversation goes to a brain: the words of the person and of whoever answered, never prompts, tools or notes of the harness. */
 import type { RequestMessage } from '@deepseek-ai/dsh-llm'
 
-/** User messages that a person or another agent wrote. The rest is context that the harness added. */
-const WRITTEN = new Set(['user', 'schedule', 'agent-message'])
+/** Messages somebody wrote or something brought: a person, a schedule, another agent, a webhook. The rest is context that the harness adds. */
+const WRITTEN = new Set([
+  'user', 'schedule', 'agent-message', 'subagent-settled', 'team-message', 'webhook', 'im', 'goal', 'session-auto-resume', 'user-question-reply', 'action-cards',
+])
 /** A block that a host added for its own model (Agentry marks them so). */
 const NOTE_FLAG = 'agentryNote'
 export const EARLIER_LIMIT = 20_000
@@ -22,6 +24,10 @@ const textOf = (message: RequestMessage): string => message.content
   .flatMap(block => block.type === 'text' && (block as unknown as Record<string, unknown>)[NOTE_FLAG] !== true ? [block.text] : [])
   .join('\n\n').trim()
 
+const unknownSince = (messages: readonly RequestMessage[]): RequestMessage[] =>
+  messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1)
+    .filter(message => message.role === 'user' && message.source?.kind !== 'system-prompt' && textOf(message) !== '')
+
 /**
  * @param seen the last message this brain got; undefined: it knows nothing.
  * @param isOwn whether a reply was this brain's.
@@ -34,7 +40,8 @@ export function asked(messages: readonly RequestMessage[], seen: string | undefi
     .filter(message => isWritten(message) || (message.role === 'assistant' && !(seen !== undefined && isOwn(message))))
   // What the person wrote after the last reply is the question; the rest was said before.
   const from = since.findLastIndex(message => message.role === 'assistant') + 1
-  const fresh = since.slice(from)
+  // A plugin nobody knew here may wake the agent too: then what came after the last reply is the message.
+  const fresh = since.length > from ? since.slice(from) : unknownSince(messages.slice(at + 1))
   const before = since.slice(0, from).flatMap((message) => {
     const text = textOf(message)
     return text === '' ? [] : [`${message.role === 'assistant' ? 'Assistant' : 'User'}: ${text}`]
