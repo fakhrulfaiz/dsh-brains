@@ -11,8 +11,11 @@ export const name = 'brains'
 export const inject = ['llm', 'sessions']
 
 export interface Brains {
-  /** @returns takes it out again. */
-  register(brain: Brain): () => void
+  /**
+   * @param options.isDefault it steps aside for another brain with the same id, whichever comes first.
+   * @returns takes it out again.
+   */
+  register(brain: Brain, options?: { isDefault?: boolean }): () => void
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -23,11 +26,15 @@ declare module '@deepseek-ai/cordis' {
 
 export function apply(ctx: Context): void {
   const known = new Map<string, Brain>()
+  const defaults = new Set<Brain>()
   const changed = (): void => { ctx.emit('llm/models-updated', PROVIDER) }
   ctx.llm.registerAdapter([PROVIDER], new BrainAdapter(known, id => ctx.sessions.get(id)))
   ctx.provide('brains', {
-    register(brain) {
-      if (known.has(brain.id)) throw new Error(`brain "${brain.id}" is registered already`)
+    register(brain, { isDefault = false } = {}) {
+      const other = known.get(brain.id)
+      if (isDefault && other !== undefined && !defaults.has(other)) return () => undefined
+      if (other !== undefined && (isDefault || !defaults.has(other))) throw new Error(`brain "${brain.id}" is registered already`)
+      if (isDefault) defaults.add(brain)
       known.set(brain.id, brain)
       changed()
       return () => { if (known.get(brain.id) === brain) { known.delete(brain.id); changed() } }

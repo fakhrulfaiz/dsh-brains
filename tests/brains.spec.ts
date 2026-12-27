@@ -150,3 +150,33 @@ it('a fork does not go on in the private session of the chat it came from', asyn
   expect(lastSession(events, 'claude-code', 'chat-2')).toBeUndefined()
   expect(lastSession(events, 'codex', 'chat-1')).toBeUndefined()
 })
+
+it('a default brain steps aside for the one a host brings, whichever comes first', async () => {
+  const ctx = new Context()
+  await mountAgentLoopTestDependencies(ctx)
+  await ctx.plugin(plugin)
+  const brain = (name: string): Brain => ({ id: 'claude-code', name, answer: async () => ({ ok: true, answer: '' }) })
+  const names = async () => (await ctx.llm.listModels('brain')).map(model => model.name)
+  const off = ctx.brains.register(brain('default'), { isDefault: true })
+  const offHost = ctx.brains.register(brain('host'))
+  off()
+  expect(await names()).toEqual(['host'])
+  ctx.brains.register(brain('late'), { isDefault: true })
+  expect(await names()).toEqual(['host'])
+  offHost()
+  expect(await names()).toEqual([])
+})
+
+it('a title is the first words of the person, and one that exists stays', async () => {
+  const ctx = new Context()
+  await mountAgentLoopTestDependencies(ctx)
+  await ctx.plugin(plugin)
+  const title = async (asked: string) => {
+    let said = ''
+    const message = createUserMessage({ content: [{ type: 'text', text: asked }], source: { kind: 'user' } })
+    for await (const chunk of ctx.llm.stream({ provider: 'brain', model: 'brain/claude-code', messages: [message], purpose: 'session-title' } as never)) if (chunk.type === 'text-delta') said += chunk.text
+    return said
+  }
+  expect(await title('Generate the session title from this JSON array of human messages:\n[{"seq":1,"text":"Fix  the sum"}]')).toBe('Fix the sum')
+  expect(await title('Update the session title from this JSON object:\n{"currentTitle":"Sum","messages":[{"seq":1,"text":"Fix"}]}')).toBe('Sum')
+})

@@ -2,4 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-27: Works in any DeepSeek Harness, without Agentry. Claude Code is included, with the program and the sign-in of the computer: in the web page (model menu, steps, approvals, questions), in the terminal and from the SDK.
+- 2026-12-27: The access mode of the chat decides what Claude Code may do.
+- 2026-12-27: `register(brain, { isDefault: true })`: a brain that steps aside for the one a host brings.
+- 2026-12-27: Fixed: with DSH's own title plugin, chats were named after its instruction. The title is now the first words of the person.
 - 2026-12-26: First version: an agent answers a DSH chat as its brain. Steps and answers are saved in the chat, the brain can change midway, Stop, and a lost private session.

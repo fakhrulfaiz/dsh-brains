@@ -132,9 +132,24 @@ function* saying(text: string, usage?: { input: number; output: number; cached: 
   yield { type: 'finish', reason: { kind: 'stop' } }
 }
 
+/** The harness asks for a title with the messages as JSON behind a line of instruction; a title it has already stays. */
 function titleFrom(messages: readonly RequestMessage[]): string {
-  const line = messages.filter(message => message.role === 'user')
-    .flatMap(message => message.content.flatMap(block => block.type === 'text' ? [block.text] : []))
-    .join(' ').replace(/\s+/g, ' ').trim()
+  const asked = messages.filter(message => message.role === 'user')
+    .flatMap(message => message.content.flatMap(block => block.type === 'text' ? [block.text] : [])).join('\n')
+  const { current, first } = titleInput(asked)
+  if (current !== undefined) return current
+  const line = first.replace(/\s+/g, ' ').trim()
   return line.length <= TITLE_LENGTH ? line || 'New chat' : `${line.slice(0, TITLE_LENGTH).replace(/\s\S*$/, '')}…`
+}
+
+function titleInput(asked: string): { current?: string; first: string } {
+  try {
+    const input = JSON.parse(asked.slice(asked.indexOf('\n') + 1)) as { currentTitle?: unknown; messages?: unknown } | unknown[]
+    if (!Array.isArray(input) && typeof input.currentTitle === 'string') return { current: input.currentTitle, first: '' }
+    const list = (Array.isArray(input) ? input : input.messages) as Array<{ text?: unknown } | string>
+    const texts = list.map(item => typeof item === 'string' ? item : item.text).filter(text => typeof text === 'string')
+    return { first: texts[0] ?? asked }
+  } catch {
+    return { first: asked }
+  }
 }
