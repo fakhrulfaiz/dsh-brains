@@ -54,12 +54,16 @@ interface PartProps {
   busy: boolean
 }
 
-function Install({ t, command }: { t: Translate; command: string }): ReactNode {
+function CopyButton({ t, text }: { t: Translate; text: string }): ReactNode {
   const [isCopied, setCopied] = useState(false)
+  return <IconButton label={t(isCopied ? 'copied' : 'copy')} icon={<IconCopyOutlineRegular size={16} />} onClick={() => { void writeClipboard(text).then((done) => { setCopied(done !== false) }) }} />
+}
+
+function Install({ t, command }: { t: Translate; command: string }): ReactNode {
   return (
     <div className="cla-row">
       <code className="cla-code">{command}</code>
-      <IconButton label={t(isCopied ? 'copied' : 'copy')} icon={<IconCopyOutlineRegular size={16} />} onClick={() => { void writeClipboard(command).then((done) => { setCopied(done !== false) }) }} />
+      <CopyButton t={t} text={command} />
     </div>
   )
 }
@@ -69,6 +73,10 @@ function SignIn({ t, agent, send }: PartProps): ReactNode {
   const [error, setError] = useState('')
   const [isWaiting, setWaiting] = useState(false)
   const url = agent.signIn?.url
+  const showCode = agent.signIn?.showCode
+  const cancel = (
+    <Button size="sm" variant="outline" onClick={() => { setError(''); void send({ action: 'sign-in-cancel' }) }}>{t('cancel')}</Button>
+  )
   const problem = error !== '' ? error : agent.signIn?.problem === undefined ? '' : known(t, agent.signIn.problem) ?? t('signInFailed')
 
   const request = async (body: Record<string, unknown>): Promise<boolean> => {
@@ -91,13 +99,23 @@ function SignIn({ t, agent, send }: PartProps): ReactNode {
         <div>
           <Button size="sm" variant="primary" disabled={isWaiting} onClick={() => { setCode(''); void request({ action: 'sign-in' }) }}>{t(isWaiting ? 'starting' : 'signIn')}</Button>
         </div>
+      ) : showCode !== undefined ? (
+        <>
+          <div><a className="cla-link" href={url} target="_blank" rel="noopener noreferrer">{t('openPage')}</a></div>
+          <div className="cla-dim">{t('typeCode')}</div>
+          <div className="cla-row">
+            <code className="cla-device">{showCode}</code>
+            <CopyButton t={t} text={showCode} />
+            {cancel}
+          </div>
+        </>
       ) : (
         <>
           <div><a className="cla-link" href={url} target="_blank" rel="noopener noreferrer">{t('openPage')}</a></div>
           <form className="cla-row" onSubmit={submit}>
             <Input className="cla-grow" aria-label={t('code')} placeholder={t('code')} value={code} autoComplete="off" spellCheck={false} onChange={(event) => { setCode(event.target.value) }} />
             <Button size="sm" variant="primary" type="submit" disabled={code.trim() === '' || isWaiting}>{t('continue')}</Button>
-            <Button size="sm" variant="outline" onClick={() => { setError(''); void send({ action: 'sign-in-cancel' }) }}>{t('cancel')}</Button>
+            {cancel}
           </form>
         </>
       )}

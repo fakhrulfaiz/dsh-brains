@@ -5,6 +5,9 @@
     # Claude Code, with the program and the sign-in of this computer. It steps aside when a host brings its own.
     - id: cli-agents-claude-code
       name: 'dsh-cli-agents/claude-code'
+    # Codex, the same way.
+    - id: cli-agents-codex
+      name: 'dsh-cli-agents/codex'
     # The server side of the CLI agents settings page. It does nothing where there is no web page.
     - id: cli-agents-web
       name: 'dsh-cli-agents/web'

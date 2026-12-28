@@ -11,6 +11,7 @@ export const CSS = `
 .cla-label { flex: none; width: 72px; color: var(--dsw-alias-label-secondary); }
 .cla-grow { flex: 1 1 180px; min-width: 0; }
 .cla-code { flex: 1 1 180px; min-width: 0; margin: 0; padding: 5px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); font: 12px/20px var(--ds-font-family-code, monospace); overflow-wrap: anywhere; user-select: all; }
+.cla-device { padding: 6px 14px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); font: 600 22px/32px var(--ds-font-family-code, monospace); letter-spacing: 0.08em; white-space: nowrap; user-select: all; }
 .cla-page .cla-icon { width: 28px; height: 28px; padding: 0; flex: none; color: var(--dsw-alias-label-secondary); }
 .cla-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; min-height: 32px; padding: 4px 10px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .cla-select:disabled { cursor: default; opacity: 0.5; }

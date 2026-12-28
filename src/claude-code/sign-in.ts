@@ -4,6 +4,7 @@
  */
 import { tmpdir } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
+import { safeLink } from '../agent.ts'
 import { SetupError } from '../setup.ts'
 import { spawn, type ClaudeConfig } from './program.ts'
 
@@ -20,14 +21,11 @@ const WAITS: Waits = { link: 30_000, code: 60_000, whole: 10 * 60_000 }
 const OUTPUT_LENGTH = 32_000
 /** Colours and clickable-link codes of a terminal. */
 const ESCAPES = /\u001b(?:\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\[[0-9;?]*[ -/]*[@-~])/g
-const HOSTS = /(?:^|\.)(?:claude\.ai|claude\.com|anthropic\.com)$/
+const HOSTS = ['claude.ai', 'claude.com', 'anthropic.com']
 const INCOMPLETE = /look like the full code/gi
 
 /** @returns the link when it is a page of Anthropic's, else undefined. */
-export function signInLink(value: string): string | undefined {
-  const url = URL.parse(value)
-  return url !== null && url.protocol === 'https:' && url.username === '' && url.password === '' && url.port === '' && HOSTS.test(url.hostname) ? url.href : undefined
-}
+export const signInLink = (value: string): string | undefined => safeLink(value, HOSTS)
 
 interface Running {
   abort: AbortController

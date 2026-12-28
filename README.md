@@ -1,6 +1,6 @@
 # DSH CLI Agents
 
-Let **Claude Code answer a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) chat**: in the web page, in the terminal and from the SDK.
+Let **Claude Code or Codex answer a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) chat**: in the web page, in the terminal and from the SDK.
 
 You pick it in the model menu, like any other model. It is not a subagent that does one job for another model: it is the one you talk to. It answers with its own tools, in the folder of the chat. Its steps show in the chat, and it asks you before a risky command.
 
@@ -12,11 +12,14 @@ You pick it in the model menu, like any other model. It is not a subagent that d
 - **Its steps, in the harness's own look.** Read, Edit with its changes, Bash, and what its helpers do.
 - **Your permission counts.** The access mode of the chat decides what it may do (see below). Questions and approvals are the harness's own cards.
 - **Stop works.** Nothing of it keeps running.
-- **Your own Claude Code.** It uses the `claude` program and the sign-in that are on your computer. The plugin never reads or stores your sign-in.
+- **Your own Claude Code and Codex.** They use the `claude` and `codex` programs and the sign-ins that are on your computer. The plugin never reads or stores your sign-in.
 
 ## Install
 
-You need DeepSeek Harness `0.4.0-rc.1` or newer, Node 24, pnpm, and [Claude Code](https://code.claude.com/docs/en/setup), signed in (in the web page, or run `claude` once).
+You need DeepSeek Harness `0.4.0-rc.1` or newer, Node 24, pnpm, and at least one of:
+
+- [Claude Code](https://code.claude.com/docs/en/setup), signed in (in the web page, or run `claude` once).
+- [Codex](https://github.com/openai/codex) (`npm install -g @openai/codex`), signed in (in the web page, or run `codex login`). Tried with 0.167.
 
 ```sh
 git clone https://github.com/fakhrulfaiz/dsh-cli-agents.git
@@ -29,17 +32,17 @@ dsh --profile web
 
 ## Set it up
 
-Open **Settings > CLI agents** in the web page. It shows whether Claude Code is installed and signed in, and you can sign in there.
+Open **Settings > CLI agents** in the web page. It shows whether each program is installed and signed in, and you can sign in there.
 
-![Settings, CLI agents: Claude Code is signed in with a Pro plan](docs/images/settings.png)
+![Settings, CLI agents: Claude Code is signed in with a Pro plan and Codex with a Plus plan](docs/images/settings.png)
 
 ## Use it
 
 ### Web page
 
-Open the model menu and pick **Claude Code**. The plain name uses the model that Claude Code itself is set to; the others name one.
+Open the model menu and pick **Claude Code** or **Codex**. The plain name uses the model that the program itself is set to; the others name one.
 
-![The model menu with Claude Code and its models](docs/images/models.png)
+![The model menu with Claude Code, Codex and their models](docs/images/models.png)
 
 ### Terminal
 
@@ -58,6 +61,8 @@ dsh plugin --profile headless add ./dsh-cli-agents
 dsh --profile headless --permission-mode workspace-write "Fix the failing test"
 ```
 
+For Codex write `model: brain/codex`.
+
 Nobody can answer an approval there, so what would need one is refused. `--permission-mode danger-full-access` never asks.
 
 ### SDK
@@ -73,26 +78,32 @@ console.log((await harness.run('What is in this folder?')).finalResponse)
 
 ## What it may do
 
-| Access mode | Claude Code |
-|---|---|
-| Read only | Cannot use its edit tools. Asks before a command that changes something. |
-| Workspace write | Edits files in the folder. Asks before other things, such as the network. |
-| Full access | Does everything without asking. |
+| Access mode | Claude Code | Codex |
+|---|---|---|
+| Read only | Cannot use its edit tools. Asks before a command that changes something. | Changes no files. Its commands run in its read-only sandbox, and it asks before one leaves it. |
+| Workspace write | Edits files in the folder. Asks before other things, such as the network. | Its commands and edits stay in the folder (and `/tmp`), without network. It asks before it goes outside. |
+| Full access | Does everything without asking. | No sandbox, and it never asks. |
 
 Good to know:
 
-- **It does not run inside the harness's sandbox.** The limits above are Claude Code's own permission rules.
-- What you allowed in your own Claude Code settings is allowed here too, without a question. Its hooks, skills and MCP servers work as in a terminal, also those of the folder, so use it in folders you trust.
+- **Neither runs inside the harness's sandbox.** The limits above are Claude Code's own permission rules and Codex's own sandbox.
+- What you allowed in your own Claude Code settings or Codex rules is allowed here too, without a question. Their MCP servers, and Claude Code's hooks and skills, work as in a terminal, also those of the folder, so use them in folders you trust.
+- The chat's access mode wins over the sandbox and approval settings in your Codex `config.toml`.
 - Reading the web never asks.
 
 ## Settings
 
-**Settings > CLI agents**, one card for Claude Code:
+**Settings > CLI agents**, one card for each:
 
 - **On or off.** Off takes it out of the model menu.
-- **Sign in.** It runs `claude auth login`: you open the page it gives and paste the code back. There is no sign-out, because that would sign the whole computer out (`claude auth logout`).
-- **Model**, used when the chat names only "Claude Code".
-- **More:** the program, if it is not the `claude` on the PATH, and an API key. The key is kept in the harness's credentials as `CLI_AGENTS_CLAUDE_API_KEY` and is never shown again. It is not `ANTHROPIC_API_KEY`, so the key of the harness's own models never moves Claude Code off your plan.
+- **Sign in.**
+  - Claude Code runs `claude auth login`: you open the page it gives and paste the code back.
+  - Codex gives a link and a code: you type the code on that page. Your ChatGPT account may need device sign-in switched on in its security settings.
+  - There is no sign-out, because that would sign the whole computer out (`claude auth logout`, `codex logout`).
+- **Model**, used when the chat names no model.
+- **More:** the program, if it is not the one on the PATH, and an API key. The key is kept in the harness's credentials and is never shown again.
+  - Claude Code: `CLI_AGENTS_CLAUDE_API_KEY`. It is not `ANTHROPIC_API_KEY`, so the key of the harness's own models never moves Claude Code off your plan.
+  - Codex: `CLI_AGENTS_CODEX_API_KEY`. It is not `OPENAI_API_KEY`. It does not replace your `codex login`: your `auth.json` stays as it is, and the commands Codex runs do not get the key.
 
 A change counts from the next answer, without a restart.
 
@@ -107,34 +118,40 @@ The same can be written in the `cordis.patch.yml` of your profile, all optional:
     model: sonnet              # when the chat names no model
     env:                       # more environment for the program
       ANTHROPIC_API_KEY: !!js process.env.ANTHROPIC_API_KEY
+- id: cli-agents-codex
+  name: 'dsh-cli-agents/codex'
+  config:
+    env:
+      CLI_AGENTS_CODEX_API_KEY: !!js process.env.OPENAI_API_KEY
 ```
 
 The harness keeps the keys of its own environment from other programs, so a key must be named here.
 
-Use your own Claude plan for yourself only. If other people use your harness, use an API key.
+Use your own Claude or ChatGPT plan for yourself only. If other people use your harness, use an API key.
 
 ## How it works
 
 ```mermaid
 flowchart LR
   You([You]) --> H[DeepSeek Harness<br/>web · terminal · SDK]
-  H -- "model: brain/claude-code" --> B[DSH CLI Agents]
-  B -- starts --> C[claude<br/>your sign-in, your folder]
+  H -- "model: brain/claude-code<br/>or brain/codex" --> B[DSH CLI Agents]
+  B -- starts --> C[claude or codex<br/>your sign-in, your folder]
   C -- steps and answer --> B
   B -- saved in the chat --> H
   C -. may I? .-> B -. approval .-> H
 ```
 
-The package has four parts:
+The package has five parts:
 
 | Part | What it does |
 |---|---|
 | `dsh-cli-agents` | The core: a model provider named `brain` (the plugin's first name). It knows no agent by itself. |
 | `dsh-cli-agents/claude-code` | Claude Code, with the program on this computer. |
+| `dsh-cli-agents/codex` | Codex, with the program on this computer (`codex app-server`). |
 | `dsh-cli-agents/web` | The server side of the settings page. |
 | `dsh-cli-agents/client` | The web part: draws saved steps with the harness's own rows, and the settings page. |
 
-Claude Code keeps a private session per chat, and the plugin goes on in it. When another model answered in between, it is told what was said. When the private session is gone, or the chat is a fork, it gets the conversation so far, up to 20,000 characters. It is never asked twice for one message, because it may already have changed files.
+Each agent keeps a private session per chat, and the plugin goes on in it. When another model answered in between, it is told what was said. When the private session is gone, or the chat is a fork, it gets the conversation so far, up to 20,000 characters. It is never asked twice for one message, because it may already have changed files.
 
 ## Add another agent
 
@@ -160,7 +177,7 @@ export function apply(ctx) {
 
 It is then in the model menu, and its steps show in the web page. To give it a card under Settings > CLI agents, also add its setup with `ctx.cliAgents.register(...)` (`AgentSetup` in the same file). The contract is [`src/types.ts`](src/types.ts).
 
-A host that starts Claude Code its own way, as [Agentry](https://github.com/fakhrulfaiz/agentry-web) does with sandboxes, registers its own `claude-code`; the one here then steps aside.
+A host that starts Claude Code or Codex its own way, as [Agentry](https://github.com/fakhrulfaiz/agentry-web) does with sandboxes, registers its own `claude-code` or `codex`; the one here then steps aside.
 
 ## Not there yet
 
@@ -171,6 +188,6 @@ A host that starts Claude Code its own way, as [Agentry](https://github.com/fakh
 
 ## Develop
 
-`pnpm install`, `pnpm test`, `pnpm typecheck`, `pnpm build`. The tests run on the harness's real loop, with a pretend `claude`, so they need no sign-in.
+`pnpm install`, `pnpm test`, `pnpm typecheck`, `pnpm build`. The tests run on the harness's real loop, with a pretend `claude` and `codex`, so they need no sign-in.
 
-MIT licence. Not made by or connected to DeepSeek or Anthropic.
+MIT licence. Not made by or connected to DeepSeek, Anthropic or OpenAI.
