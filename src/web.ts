@@ -74,7 +74,7 @@ async function act(setups: Setups, body: unknown): Promise<void> {
     case 'set-key': return need(setup.setKey).call(setup, string(request['key']))
     case 'remove-key': return need(setup.removeKey).call(setup)
     case 'sign-in': return need(setup.signIn).start()
-    case 'sign-in-code': return need(setup.signIn).code(string(request['code']))
+    case 'sign-in-code': return need(setup.signIn?.code).call(setup.signIn, string(request['code']))
     case 'sign-in-cancel': return need(setup.signIn).cancel()
     default: throw new SetupError(400, 'unknown action')
   }

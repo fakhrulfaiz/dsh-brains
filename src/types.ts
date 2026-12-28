@@ -25,11 +25,25 @@ export interface BrainQuestion {
   earlier?: string
   /** The agent's private session to go on with; absent: start one. */
   resume?: string
+  /** Pictures that came with `text`, in order. */
+  images?: readonly BrainImage[]
   signal: AbortSignal
+}
+
+export interface BrainImage {
+  /** `image/png`, `image/jpeg`, `image/gif` or `image/webp`. */
+  mediaType: string
+  /** base64, without a `data:` start. */
+  data: string
 }
 
 export interface BrainOut {
   step(step: BrainStep): void
+  /**
+   * A piece of what the agent is writing now, only to show it live. The next `step` or the end closes it, and brings the whole
+   * text again: what is saved never depends on these pieces. Absent: nobody shows them.
+   */
+  words?(piece: string): void
   /** The agent's private session, as soon as it is known. */
   session(id: string): void
 }
@@ -78,7 +92,12 @@ export interface AgentState {
   /** Absent: a key cannot be kept here. `locked`: it is set outside and cannot be changed here. */
   key?: { saved: boolean; locked: boolean }
   /** A sign-in that runs (`url`), or why the last one did not work. */
-  signIn?: { url?: string; problem?: string }
+  signIn?: {
+    url?: string
+    /** The person types this on the page behind `url`, and the program notices by itself. Absent: that page gives a code to paste here. */
+    showCode?: string
+    problem?: string
+  }
   canSave: boolean
 }
 
@@ -101,7 +120,8 @@ export interface AgentSetup {
   removeKey?(): Promise<void>
   signIn?: {
     start(): Promise<void>
-    code(code: string): Promise<void>
+    /** Only for a sign-in whose page gives a code. */
+    code?(code: string): Promise<void>
     cancel(): Promise<void>
   }
 }
