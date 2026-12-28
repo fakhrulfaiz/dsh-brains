@@ -63,6 +63,8 @@ export interface Brain {
   /** Lower case letters, digits and `-`, or `custom:<id>`. */
   id: string
   name: string
+  /** It reads `question.images`. Without this the chat treats it as a model that cannot see pictures. */
+  takesImages?: boolean
   models?(): Promise<readonly BrainModel[]>
   /** Resolves when the agent is done and nothing of it runs any more, also after `signal`. */
   answer(question: BrainQuestion, out: BrainOut): Promise<BrainEnd>

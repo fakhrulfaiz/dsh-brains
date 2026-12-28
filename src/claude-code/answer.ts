@@ -18,7 +18,7 @@ export async function answer(ctx: Context, config: ClaudeConfig, question: Brain
   const model = question.model ?? config.model
   const session = question.resume ?? randomUUID()
   const program = start(ctx, config, [
-    '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio',
+    '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio',
     ...(question.resume === undefined ? ['--session-id', session] : ['--resume', session]),
     ...(model === undefined ? [] : ['--model', model]),
     ...permissionArgs(ctx, agent),
@@ -26,7 +26,11 @@ export async function answer(ctx: Context, config: ClaudeConfig, question: Brain
 
   const task = question.earlier === undefined ? question.text : `<earlier-in-this-chat>\n${question.earlier}\n</earlier-in-this-chat>\n\n${question.text}`
   program.send({ type: 'control_request', request_id: 'start', request: { subtype: 'initialize', hooks: null } })
-  program.send({ type: 'user', session_id: '', parent_tool_use_id: null, message: { role: 'user', content: task } })
+  const content = question.images === undefined ? task : [
+    ...question.images.map(image => ({ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } })),
+    ...(task === '' ? [] : [{ type: 'text', text: task }]),
+  ]
+  program.send({ type: 'user', session_id: '', parent_tool_use_id: null, message: { role: 'user', content } })
 
   const steps = new ClaudeSteps(step => { out.step(step) })
   const open = new Map<string, AbortController>()
@@ -52,6 +56,10 @@ export async function answer(ctx: Context, config: ClaudeConfig, question: Brain
         result = frame
         program.endInput()
         timer ??= setTimeout(() => { program.stop() }, END_MS)
+      } else if (frame['type'] === 'stream_event') {
+        // Only what Claude Code itself writes, not its helpers, and not what it thinks.
+        const delta = object(object(frame['event'])['delta'])
+        if (text(frame['parent_tool_use_id']) === '' && delta['type'] === 'text_delta') out.words?.(text(delta['text']))
       } else steps.read(frame)
     }
   } finally {

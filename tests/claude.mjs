@@ -11,11 +11,25 @@ const may = (tool_name, input) => new Promise((resolve) => {
   waiting.set('ask', resolve)
   say({ type: 'control_request', request_id: 'ask', request: { subtype: 'can_use_tool', tool_name, tool_use_id: 'c1', input } })
 })
+/** A piece of what is being written, as `--include-partial-messages` gives it. */
+const piece = (text, parent = null) => { say({ type: 'stream_event', parent_tool_use_id: parent, event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } }) }
+const pause = () => new Promise(resolve => setTimeout(resolve, 80))
+async function write(id, ...pieces) {
+  for (const text of pieces) { piece(text); await pause() }
+  say({ type: 'assistant', parent_tool_use_id: null, message: { id, content: [{ type: 'text', text: pieces.join('') }] } })
+}
 async function run(task) {
   if (session === 'gone') { process.stderr.write('No conversation found with session ID: gone'); process.exit(1) }
   say({ type: 'system', subtype: 'init', session_id: session })
   let result = 'Done.'
-  if (task === 'steps') {
+  if (task === 'writes') {
+    say({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'secret' } } })
+    await write('m1', 'I look ', 'first.')
+    piece('a helper writes', 'c1')
+    use('c1', 'Bash', { command: 'ls' }); got('c1', 'a.txt')
+    await write('m2', 'One ', 'file.')
+    result = 'One file.'
+  } else if (task === 'steps') {
     use('c1', 'Bash', { command: 'ls' }); got('c1', 'a.txt')
     use('c2', 'Task', { description: 'look' }); use('c3', 'Read', { file_path: 'a.txt' }, 'c2'); got('c3', 'x', 'c2'); got('c2', [{ type: 'text', text: 'It is x.' }])
   } else if (task === 'curl') {
@@ -53,7 +67,10 @@ else if (args[0] === 'auth' && args[1] === 'status') {
 } else {
   createInterface({ input: process.stdin }).on('line', (line) => {
     const frame = JSON.parse(line)
-    if (frame.type === 'user') void run(frame.message.content)
+    const content = frame.type === 'user' ? frame.message.content : undefined
+    if (typeof content === 'string') void run(content)
+    // With pictures: says what it got.
+    else if (content !== undefined) say({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(content) })
     else if (frame.type === 'control_response') waiting.get(frame.response.request_id)?.(frame.response.response)
     else if (frame.request?.subtype === 'initialize') say({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id, response: { models: [{ value: 'default', displayName: 'Default' }, { value: 'sonnet', displayName: 'Sonnet', description: 'Sonnet 5.6 · Fast' }] } } })
   }).on('close', () => { if (session !== undefined || args.includes('--no-session-persistence')) process.exit(0) })

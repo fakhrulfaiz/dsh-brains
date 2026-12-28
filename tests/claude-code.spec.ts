@@ -1,45 +1,8 @@
 /** The Claude Code connector with a pretend `claude` program, started as a real process. */
-import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { fileURLToPath } from 'node:url'
-import type { Context } from '@deepseek-ai/cordis'
-import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
 import { expect, it, vi } from 'vitest'
-import { apply } from '../src/claude-code/index.ts'
-import type { Brain, BrainEnd, BrainQuestion, BrainStep } from '../src/index.ts'
-
-const PRETEND = fileURLToPath(new URL('claude.mjs', import.meta.url))
-
-function setup(mode: string, services: Record<string, unknown> = {}, command?: string) {
-  let brain!: Brain
-  const all: Record<string, unknown> = { sandboxPolicy: { resolve: () => ({ mode }) }, workingDirectory: { get: () => tmpdir() }, ...services }
-  const ctx = {
-    effect: (run: () => unknown) => { run() },
-    on: () => undefined,
-    inject: () => undefined,
-    fiber: {},
-    get: (name: string) => all[name],
-    brains: { register: (given: Brain) => { brain = given; return () => undefined } },
-    agents: { get: (id: string) => ({ id, session: { header: {} } }) },
-    subprocess: {
-      spawn({ argv, cwd, env, signal }: SubprocessSpawnSpec) {
-        const args = command === undefined ? [PRETEND, ...argv.slice(1)] : argv.slice(1)
-        const child = spawn(command ?? process.execPath, args, { cwd, env: { ...process.env, CLAUDECODE: '1', ...env } })
-        signal?.addEventListener('abort', () => { child.kill() })
-        return {
-          stdin: child.stdin, stdout: child.stdout, stderr: child.stderr, terminate: () => { child.kill() },
-          done: new Promise((resolve, reject) => { child.once('error', reject); child.once('close', (exitCode, by) => { resolve({ exitCode, signal: by }) }) }),
-        }
-      },
-    },
-  }
-  apply(ctx as unknown as Context, { env: { ANTHROPIC_API_KEY: 'k' } })
-  const steps: BrainStep[] = []
-  const sessions: string[] = []
-  const ask = (text: string, more: Partial<BrainQuestion> = {}): Promise<BrainEnd> =>
-    brain.answer({ chat: 'chat-1', text, signal: new AbortController().signal, ...more }, { step: (step) => { steps.push(step) }, session: (id) => { sessions.push(id) } })
-  return { brain, ask, steps, sessions }
-}
+import type { BrainQuestion } from '../src/index.ts'
+import { setup } from './pretend.ts'
 
 it('starts Claude Code in the folder of the chat, with what the person allows there', async () => {
   const started = async (mode: string, more: Partial<BrainQuestion> = {}) => {
@@ -93,4 +56,12 @@ it('says what is wrong in words the person can act on', async () => {
 
 it('names the models the program offers', async () => {
   expect(await setup('workspace-write').brain.models!()).toEqual([{ id: 'sonnet', name: 'Sonnet 5.6' }])
+})
+
+it('sends the pictures as Claude takes them, in front of the words', async () => {
+  const image = { mediaType: 'image/png', data: 'cmVk' }
+  const sent = async (text: string) => JSON.parse((await setup('workspace-write').ask(text, { images: [image] }) as { answer: string }).answer) as unknown
+  const block = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'cmVk' } }
+  expect(await sent('What is it?')).toEqual([block, { type: 'text', text: 'What is it?' }])
+  expect(await sent('')).toEqual([block])
 })

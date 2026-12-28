@@ -10,6 +10,8 @@ You pick it in the model menu, like any other model. It is not a subagent that d
 
 - **The same chat.** Answers and steps are saved in the harness's own session. You can change to another model in the middle, and back: each one hears what was said before.
 - **Its steps, in the harness's own look.** Read, Edit with its changes, Bash, and what its helpers do.
+- **Its words while it writes**, in the web page.
+- **Pictures you attach.** It sees them. It opens other attached files by itself, and asks you first when they are outside the folder.
 - **Your permission counts.** The access mode of the chat decides what it may do (see below). Questions and approvals are the harness's own cards.
 - **Stop works.** Nothing of it keeps running.
 - **Your own Claude Code.** It uses the `claude` program and the sign-in that are on your computer. The plugin never reads or stores your sign-in.
@@ -158,14 +160,13 @@ export function apply(ctx) {
 }
 ```
 
-It is then in the model menu, and its steps show in the web page. To give it a card under Settings > CLI agents, also add its setup with `ctx.cliAgents.register(...)` (`AgentSetup` in the same file). The contract is [`src/types.ts`](src/types.ts).
+It is then in the model menu, and its steps show in the web page. To give it a card under Settings > CLI agents, also add its setup with `ctx.cliAgents.register(...)` (`AgentSetup` in the same file). To show its words while it writes, call `out.words?.(piece)`. To get the pictures of a message in `question.images`, set `takesImages: true`. The contract is [`src/types.ts`](src/types.ts).
 
 A host that starts Claude Code its own way, as [Agentry](https://github.com/fakhrulfaiz/agentry-web) does with sandboxes, registers its own `claude-code`; the one here then steps aside.
 
 ## Not there yet
 
-- The answer comes as a whole, not word by word. The steps are live.
-- Pictures and files you attach do not reach the agent.
+- In the terminal and the SDK the answer comes as a whole.
 - The harness's own tools, skills and MCP servers are not given to it.
 - Tried on Linux only.
 

@@ -32,6 +32,7 @@ export function apply(ctx: Context, config: ClaudeSettings = {}): void {
       off ??= ctx.brains.register({
         id: 'claude-code',
         name: 'Claude Code',
+        takesImages: true,
         models: () => claude.models(),
         answer: async (question, out) => answer(ctx, await claude.current(), question, out),
       }, { isDefault: true })

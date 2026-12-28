@@ -1,5 +1,5 @@
 /** What of a conversation goes to a brain: the words of the person and of whoever answered, never prompts, tools or notes of the harness. */
-import type { RequestMessage } from '@deepseek-ai/dsh-llm'
+import type { ImageBlock, RequestMessage } from '@deepseek-ai/dsh-llm'
 
 /** Messages somebody wrote or something brought: a person, a schedule, another agent, a webhook. The rest is context that the harness adds. */
 const WRITTEN = new Set([
@@ -15,18 +15,24 @@ export interface Asked {
   earlier: string
   /** The last message of the person, to know next time where the brain left off. */
   last: string
+  /** The pictures that came with `text`. In `earlier` a picture is only named. */
+  images: ImageBlock[]
 }
 
 const isWritten = (message: RequestMessage): boolean =>
   message.role === 'user' && message.source !== undefined && WRITTEN.has(message.source.kind)
 
-const textOf = (message: RequestMessage): string => message.content
-  .flatMap(block => block.type === 'text' && (block as unknown as Record<string, unknown>)[NOTE_FLAG] !== true ? [block.text] : [])
+/** @param picture what stands where a picture was. */
+const textOf = (message: RequestMessage, picture?: string): string => message.content
+  .flatMap(block => block.type === 'text' && (block as unknown as Record<string, unknown>)[NOTE_FLAG] !== true ? [block.text]
+    : block.type === 'image' && picture !== undefined ? [picture] : [])
   .join('\n\n').trim()
+
+const imagesOf = (message: RequestMessage): ImageBlock[] => message.content.flatMap(block => block.type === 'image' ? [block] : [])
 
 const unknownSince = (messages: readonly RequestMessage[]): RequestMessage[] =>
   messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1)
-    .filter(message => message.role === 'user' && message.source?.kind !== 'system-prompt' && textOf(message) !== '')
+    .filter(message => message.role === 'user' && message.source?.kind !== 'system-prompt' && textOf(message, '[picture]') !== '')
 
 /**
  * @param seen the last message this brain got; undefined: it knows nothing.
@@ -43,12 +49,13 @@ export function asked(messages: readonly RequestMessage[], seen: string | undefi
   // A plugin nobody knew here may wake the agent too: then what came after the last reply is the message.
   const fresh = since.length > from ? since.slice(from) : unknownSince(messages.slice(at + 1))
   const before = since.slice(0, from).flatMap((message) => {
-    const text = textOf(message)
+    const text = textOf(message, '[picture]')
     return text === '' ? [] : [`${message.role === 'assistant' ? 'Assistant' : 'User'}: ${text}`]
   }).join('\n\n')
   return {
-    text: fresh.map(textOf).filter(text => text !== '').join('\n\n'),
+    text: fresh.map(message => textOf(message)).filter(text => text !== '').join('\n\n'),
     earlier: before.length <= EARLIER_LIMIT ? before : CUT + before.slice(-EARLIER_LIMIT),
     last: String(fresh.at(-1)?.id ?? ''),
+    images: fresh.flatMap(imagesOf),
   }
 }
