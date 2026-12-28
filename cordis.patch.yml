@@ -1,7 +1,7 @@
-# Whole agents as the brain of a chat.
+# Command-line agents that answer a chat themselves.
 - insert:
-    - id: brains
-      name: 'dsh-brains'
+    - id: cli-agents
+      name: 'dsh-cli-agents'
     # Claude Code, with the program and the sign-in of this computer. It steps aside when a host brings its own.
-    - id: brains-claude-code
-      name: 'dsh-brains/claude-code'
+    - id: cli-agents-claude-code
+      name: 'dsh-cli-agents/claude-code'

@@ -9,7 +9,7 @@ import type { ClaudeConfig } from './program.ts'
 
 export type { ClaudeConfig } from './program.ts'
 
-export const name = 'brains-claude-code'
+export const name = 'cli-agents-claude-code'
 export const inject = ['brains', 'agents', 'subprocess']
 
 const FRESH_MS = 60 * 60_000

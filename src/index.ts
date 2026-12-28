@@ -1,4 +1,4 @@
-/** DSH plugin: whole agents, such as Claude Code, answer a chat as its brain. */
+/** DSH plugin: command-line agents, such as Claude Code, answer a chat themselves. In the code such an agent is a `Brain`. */
 import type { Context } from '@deepseek-ai/cordis'
 import { BrainAdapter, PROVIDER } from './adapter.ts'
 import type { Brain } from './types.ts'
@@ -7,7 +7,7 @@ export { modelId, parseModel, PROVIDER } from './adapter.ts'
 export { SESSION, STEP, type SessionRecord, type StepRecord } from './records.ts'
 export type * from './types.ts'
 
-export const name = 'brains'
+export const name = 'cli-agents'
 export const inject = ['llm', 'sessions']
 
 export interface Brains {

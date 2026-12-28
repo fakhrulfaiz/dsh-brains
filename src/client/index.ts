@@ -5,7 +5,7 @@ import type { ConversationMatch, ConversationNodeContext, ConversationNodeDefini
 import { PartialArguments } from '@deepseek-ai/dsh-util-values'
 import type { StepRecord } from '../records.ts'
 
-export const name = 'brains-web'
+export const name = 'cli-agents-web'
 export const inject = ['uiConversation']
 
 type Step = StepRecord['step']

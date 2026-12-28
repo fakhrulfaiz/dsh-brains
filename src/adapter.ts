@@ -8,7 +8,7 @@ import { lastSession, SESSION, STEP } from './records.ts'
 import type { Brain, BrainStep } from './types.ts'
 
 export const PROVIDER = 'brain'
-/** So large that DSH never shortens the chat for a brain: the agent keeps, and shortens, its own history. */
+/** So large that DSH never shortens the chat for such an agent: the agent keeps, and shortens, its own history. */
 const CONTEXT_WINDOW = 100_000_000
 const TITLE_LENGTH = 60
 
@@ -33,7 +33,7 @@ export class BrainAdapter extends LlmAdapter {
 
   /** Never twice by itself: the agent may already have changed files. */
   override providerRetryPolicy(): ResolvedRetryPolicy {
-    return resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, 'brains.retryPolicy')
+    return resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, 'cli-agents.retryPolicy')
   }
 
   override async listModels(provider: string): Promise<readonly LlmModelInfo[]> {

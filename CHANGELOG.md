@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2026-12-28: The plugin is now called `dsh-cli-agents` (before: `dsh-brains`), and its rows are `cli-agents` and `cli-agents-claude-code`. Take the old one out and add the new one. Saved chats and the model id `brain/claude-code` stay as they are.
 - 2026-12-28: Built and tested on DeepSeek Harness 0.4.0-rc.1; 0.3.0-rc.4 still works.
 
 - 2026-12-27: The package is now called `dsh-brains` (before: `@agentry/brains`). Change the name in your profile's `cordis.patch.yml`; saved chats stay as they are.
