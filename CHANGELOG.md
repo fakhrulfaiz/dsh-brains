@@ -3,6 +3,8 @@
 ## Unreleased
 
 - 2026-12-28: Codex answers chats too: pick **Codex** in the model menu. It has its own card under Settings > CLI agents, with sign-in by a link and a code, its own API key (`CLI_AGENTS_CODEX_API_KEY`), models, steps, approvals and Stop. New row `cli-agents-codex`. It needs the `codex` program (`npm install -g @openai/codex`).
+- 2026-12-28: In the web page the answer of Claude Code appears while it writes. The saved chat is as before. After Stop, what was being written is now kept.
+- 2026-12-28: Claude Code sees the pictures you attach. An agent that does not say `takesImages` is now treated as a model without pictures, so the harness refuses them instead of dropping them.
 - 2026-12-28: A settings page, **Settings > CLI agents**: see whether Claude Code is installed and signed in, sign in, switch it off, pick a model, name the program, keep an API key. New row `cli-agents-web`, new `enabled` setting. Changes count without a restart. The plugin now needs DeepSeek Harness 0.4.0-rc.1 or newer.
 - 2026-12-28: The plugin is now called `dsh-cli-agents` (before: `dsh-brains`), and its rows are `cli-agents` and `cli-agents-claude-code`. Take the old one out and add the new one. Saved chats and the model id `brain/claude-code` stay as they are.
 - 2026-12-28: Built and tested on DeepSeek Harness 0.4.0-rc.1.

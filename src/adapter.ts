@@ -1,9 +1,12 @@
 /** Provider `brain`: one model call is one question to one agent. */
+import { randomUUID } from 'node:crypto'
 import { LlmAdapter, LlmError, resolveRetryPolicy } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, RequestMessage, ResolvedRetryPolicy, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
+import type { Live, LiveWriter } from './live.ts'
 import { asked } from './messages.ts'
+import { pictures, type PictureStore } from './pictures.ts'
 import { lastSession, SESSION, STEP } from './records.ts'
 import type { Brain, BrainStep } from './types.ts'
 
@@ -23,7 +26,12 @@ export function parseModel(id: string): { brain: string; model?: string } | unde
 }
 
 export class BrainAdapter extends LlmAdapter {
-  constructor(private readonly brains: ReadonlyMap<string, Brain>, private readonly sessionOf: (id: SessionId) => Session | undefined) {
+  constructor(
+    private readonly brains: ReadonlyMap<string, Brain>,
+    private readonly sessionOf: (id: SessionId) => Session | undefined,
+    private readonly live: Live,
+    private readonly pictureStore: () => PictureStore | undefined,
+  ) {
     super()
   }
 
@@ -38,15 +46,15 @@ export class BrainAdapter extends LlmAdapter {
 
   override async listModels(provider: string): Promise<readonly LlmModelInfo[]> {
     const rows = await Promise.all([...this.brains.values()].map(async brain => [
-      { provider, id: modelId(brain.id), name: brain.name },
-      ...(await brain.models?.().catch(() => []) ?? []).map(model => ({ provider, id: modelId(brain.id, model.id), name: `${brain.name} (${model.name})` })),
+      { provider, id: modelId(brain.id), name: brain.name, inputModalities: takes(brain) },
+      ...(await brain.models?.().catch(() => []) ?? []).map(model => ({ provider, id: modelId(brain.id, model.id), name: `${brain.name} (${model.name})`, inputModalities: takes(brain) })),
     ]))
     return rows.flat()
   }
 
   override resolveModel(provider: string, model: string): Promise<LlmResolvedModelInfo> {
-    const name = this.brains.get(parseModel(model)?.brain ?? '')?.name ?? model
-    return Promise.resolve({ provider, id: model, name, context: { contextWindow: CONTEXT_WINDOW } })
+    const brain = this.brains.get(parseModel(model)?.brain ?? '')
+    return Promise.resolve({ provider, id: model, name: brain?.name ?? model, inputModalities: takes(brain), context: { contextWindow: CONTEXT_WINDOW } })
   }
 
   async *stream(options: GenerateOptions): AsyncGenerator<StreamChunk> {
@@ -67,29 +75,36 @@ export class BrainAdapter extends LlmAdapter {
     const whole = asked(options.messages, undefined, isOwn)!
     const rest = known === undefined ? undefined : asked(options.messages, known.seen, isOwn)
 
-    const ask = async (resume: string | undefined, { text, earlier, last }: typeof whole) => {
+    const ask = async (resume: string | undefined, { text, earlier, last, images }: typeof whole) => {
       if (last === '') throw new LlmError('There is no new message for the agent', 'INVALID_REQUEST')
-      const steps = new Steps(step => { appendPluginRecord(session, STEP, { brain: brain.id, step }) })
+      const seen = await pictures(this.pictureStore(), images, signal)
+      const writer = this.live.writer(chat)
+      const steps = new Steps(step => appendPluginRecord(session, STEP, { brain: brain.id, step }), writer)
       let kept: string | undefined
       try {
         const end = await brain.answer({
-          chat, text, signal,
+          chat, signal,
+          text: [text, ...seen.notes].filter(part => part !== '').join('\n\n'),
+          ...(seen.images.length === 0 ? {} : { images: seen.images }),
           ...(wanted.model === undefined ? {} : { model: wanted.model }),
           ...(earlier === '' ? {} : { earlier }),
           ...(resume === undefined ? {} : { resume }),
         }, {
           step: step => { steps.add(step) },
+          words: piece => { steps.write(piece) },
           session: (id) => {
             if (id === kept) return
             kept = id
-            appendPluginRecord(session, SESSION, { brain: brain.id, chat, id, seen: last })
+            steps.saved(appendPluginRecord(session, SESSION, { brain: brain.id, chat, id, seen: last }))
           },
         })
-        steps.end(end.ok ? end.answer : undefined)
+        steps.end(end.ok ? end.answer : undefined, signal.aborted)
         return end
       } catch (error) {
-        steps.end(undefined)
+        steps.end(undefined, signal.aborted)
         throw error
+      } finally {
+        writer.end()
       }
     }
 
@@ -101,24 +116,67 @@ export class BrainAdapter extends LlmAdapter {
   }
 }
 
-/** Keeps each step at once, except words that may turn out to be the answer, which is the chat's own message. */
+/**
+ * Keeps each step at once, except words that may turn out to be the answer, which is the chat's own message.
+ * What is written but not saved yet is shown live.
+ */
 class Steps {
   private held: Extract<BrainStep, { kind: 'said' }> | undefined
+  /** The pieces since the last step. */
+  private writing = ''
+  /** Whether this agent tells its words as it writes; else nothing is shown before it is saved. */
+  private isLive = false
+  private after: number | undefined
 
-  constructor(private readonly keep: (step: BrainStep) => void) {}
+  constructor(private readonly keep: (step: BrainStep) => number, private readonly writer: LiveWriter) {}
+
+  write(piece: string): void {
+    this.isLive = true
+    this.writing += piece
+    this.show()
+  }
 
   add(step: BrainStep): void {
-    this.end(undefined)
+    this.flush(undefined)
+    // A helper's step does not close what the agent itself is writing.
+    if (step.parent === undefined) this.writing = ''
     if (step.kind === 'said' && step.parent === undefined) this.held = step
-    else this.keep(step)
+    else this.save(step)
+    this.show()
   }
 
-  end(answer: string | undefined): void {
+  /** A record of this answer was saved at `seq`: what is written from now on comes after it. */
+  saved(seq: number): void {
+    this.after = seq
+    this.show()
+  }
+
+  /** After Stop, what was being written is kept, as the harness keeps it of its own models. */
+  end(answer: string | undefined, isStopped: boolean): void {
+    this.flush(isStopped ? undefined : answer)
+    if (isStopped && this.writing.trim() !== '') this.keep({ kind: 'said', id: randomUUID(), text: this.writing, at: Date.now() })
+    this.writing = ''
+  }
+
+  private flush(answer: string | undefined): void {
     const { held } = this
     this.held = undefined
-    if (held !== undefined && held.text !== answer) this.keep(held)
+    if (held !== undefined && held.text !== answer) this.save(held)
+  }
+
+  private save(step: BrainStep): void {
+    const seq = this.keep(step)
+    if (step.parent === undefined) this.after = seq
+  }
+
+  private show(): void {
+    if (!this.isLive || this.after === undefined) return
+    this.writer.show({ after: this.after, text: [this.held?.text ?? '', this.writing].filter(text => text !== '').join('\n\n') })
   }
 }
+
+/** Said of a model so that the harness takes or refuses pictures for it, as for its own. */
+const takes = (brain: Brain | undefined): Array<'text' | 'image'> => brain?.takesImages === true ? ['text', 'image'] : ['text']
 
 function* saying(text: string, usage?: { input: number; output: number; cached: number }): Generator<StreamChunk> {
   if (text !== '') {

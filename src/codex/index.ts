@@ -21,6 +21,7 @@ export function apply(ctx: Context, config: CodexSettings = {}): void {
     id: 'codex',
     name: 'Codex',
     program: 'codex',
+    takesImages: true,
     key: { name: KEY_NAME, variable: KEY_NAME },
     answer: (settings, question, out) => answer(ctx, settings, question, out),
     look: settings => look(ctx, settings),

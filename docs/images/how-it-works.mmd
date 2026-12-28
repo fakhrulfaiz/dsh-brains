@@ -1,0 +1,7 @@
+flowchart LR
+  You([You]) --> H[DeepSeek Harness<br/>web · terminal · SDK]
+  H -- "the picked model" --> B[DSH CLI Agents]
+  B -- starts --> C[claude or codex<br/>your sign-in, your folder]
+  C -- steps and answer --> B
+  B -- saved in the chat --> H
+  C -. may I? .-> B -. approval .-> H

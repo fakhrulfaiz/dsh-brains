@@ -20,6 +20,7 @@ export function apply(ctx: Context, config: ClaudeSettings = {}): void {
     id: 'claude-code',
     name: 'Claude Code',
     program: 'claude',
+    takesImages: true,
     key: { name: KEY_NAME, variable: 'ANTHROPIC_API_KEY' },
     answer: (settings, question, out) => answer(ctx, settings, question, out),
     look: settings => look(ctx, settings),

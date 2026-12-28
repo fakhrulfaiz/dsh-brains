@@ -64,7 +64,7 @@ it('adds the settings page only where the server can set an agent up', async () 
     const settings = {
       effect: (run: () => () => void) => { run() },
       locale: { register: () => () => {}, bind: () => (key: string) => key },
-      slots: { inject: (slot: string, work: () => unknown) => { work(); added.push(slot); return () => {} }, register: () => undefined },
+      slots: { inject: (slot: string, work: () => unknown) => { work(); if (slot.startsWith('settings.')) added.push(slot); return () => {} }, register: () => undefined },
     }
     const fetch = vi.fn(async () => response())
     vi.stubGlobal('fetch', fetch)

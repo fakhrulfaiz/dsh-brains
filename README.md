@@ -10,6 +10,8 @@ You pick it in the model menu, like any other model. It is not a subagent that d
 
 - **The same chat.** Answers and steps are saved in the harness's own session. You can change to another model in the middle, and back: each one hears what was said before.
 - **Its steps, in the harness's own look.** Read, Edit with its changes, Bash, and what its helpers do.
+- **Its words while it writes**, in the web page.
+- **Pictures you attach.** It sees them. It opens other attached files by itself, and asks you first when they are outside the folder.
 - **Your permission counts.** The access mode of the chat decides what it may do (see below). Questions and approvals are the harness's own cards.
 - **Stop works.** Nothing of it keeps running.
 - **Your own Claude Code and Codex.** They use the `claude` and `codex` programs and the sign-ins that are on your computer. The plugin never reads or stores your sign-in.
@@ -131,15 +133,10 @@ Use your own Claude or ChatGPT plan for yourself only. If other people use your 
 
 ## How it works
 
-```mermaid
-flowchart LR
-  You([You]) --> H[DeepSeek Harness<br/>web · terminal · SDK]
-  H -- "model: brain/claude-code<br/>or brain/codex" --> B[DSH CLI Agents]
-  B -- starts --> C[claude or codex<br/>your sign-in, your folder]
-  C -- steps and answer --> B
-  B -- saved in the chat --> H
-  C -. may I? .-> B -. approval .-> H
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.png">
+  <img alt="You talk to DeepSeek Harness. It asks DSH CLI Agents, which starts claude or codex with your sign-in in your folder. Steps and the answer come back and are saved in the chat, and questions become approvals." src="docs/images/how-it-works.png">
+</picture>
 
 The package has five parts:
 
@@ -175,14 +172,13 @@ export function apply(ctx) {
 }
 ```
 
-It is then in the model menu, and its steps show in the web page. To give it a card under Settings > CLI agents, also add its setup with `ctx.cliAgents.register(...)` (`AgentSetup` in the same file). The contract is [`src/types.ts`](src/types.ts).
+It is then in the model menu, and its steps show in the web page. To give it a card under Settings > CLI agents, also add its setup with `ctx.cliAgents.register(...)` (`AgentSetup` in the same file). To show its words while it writes, call `out.words?.(piece)`. To get the pictures of a message in `question.images`, set `takesImages: true`. The contract is [`src/types.ts`](src/types.ts).
 
 A host that starts Claude Code or Codex its own way, as [Agentry](https://github.com/fakhrulfaiz/agentry-web) does with sandboxes, registers its own `claude-code` or `codex`; the one here then steps aside.
 
 ## Not there yet
 
-- The answer comes as a whole, not word by word. The steps are live.
-- Pictures and files you attach do not reach the agent.
+- In the terminal and the SDK the answer comes as a whole.
 - The harness's own tools, skills and MCP servers are not given to it.
 - Tried on Linux only.
 

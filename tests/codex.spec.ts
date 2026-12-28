@@ -154,6 +154,10 @@ it('may do what the chat allows, in the chat\'s folder, with pictures and the ch
   const out = { step: () => {}, session: () => {} }
   const end = await answer(c.ctx, { env: c.env }, { chat: 'chat-1', text: 'args', images: [{ mediaType: 'image/png', data: 'aGk=' }], signal: new AbortController().signal }, out)
   expect(JSON.parse((end as { answer: string }).answer).input[1]).toEqual({ type: 'image', url: 'data:image/png;base64,aGk=' })
+
+  const words: string[] = []
+  await answer(c.ctx, { env: c.env }, { chat: 'chat-1', text: 'steps', signal: new AbortController().signal }, { ...out, words: piece => { words.push(piece) } })
+  expect(words).toEqual(['Do', 'ne.'])
 })
 
 it('asks the person, takes no for an answer, and answers every request', async () => {

@@ -103,7 +103,7 @@ export async function answer(ctx: Context, config: CodexConfig, question: BrainQ
     const reply = await server.ask('turn/start', {
       threadId: thread, cwd, ...access.turn, ...(model === undefined ? {} : { model }),
       input: [
-        { type: 'text', text: task, text_elements: [] },
+        ...(task === '' ? [] : [{ type: 'text', text: task, text_elements: [] }]),
         ...(question.images ?? []).map(image => ({ type: 'image', url: `data:${image.mediaType};base64,${image.data}` })),
       ],
     }, THREAD_MS)

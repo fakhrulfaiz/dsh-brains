@@ -4,6 +4,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { ConversationMatch, ConversationNodeContext, ConversationNodeDefinitionInput, ConversationViewNode, StartedToolCall, ToolCallBlock, ToolResultNode } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { PartialArguments } from '@deepseek-ai/dsh-util-values'
 import type { StepRecord } from '../records.ts'
+import { liveWords } from './live.tsx'
 import { settingsPage } from './settings.tsx'
 
 export const name = 'cli-agents-web'
@@ -121,6 +122,7 @@ const words: ConversationNodeDefinitionInput<{ text: string; time: number; turn:
 export function apply(ctx: Context): void {
   ctx.uiConversation.events.register(calls)
   ctx.uiConversation.events.register(words)
+  liveWords(ctx)
   // Apart, so that the rows do not wait for the settings.
   ctx.inject(['slots', 'locale'] as never[], settingsPage)
 }

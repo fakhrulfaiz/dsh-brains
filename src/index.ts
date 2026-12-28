@@ -1,6 +1,8 @@
 /** DSH plugin: command-line agents, such as Claude Code, answer a chat themselves. In the code such an agent is a `Brain`. */
 import type { Context } from '@deepseek-ai/cordis'
 import { BrainAdapter, PROVIDER } from './adapter.ts'
+import { createLive, liveRoute, type LiveRoute } from './live.ts'
+import type { PictureStore } from './pictures.ts'
 import { createSetups } from './setup.ts'
 import type { Brain } from './types.ts'
 
@@ -30,7 +32,15 @@ export function apply(ctx: Context): void {
   const known = new Map<string, Brain>()
   const defaults = new Set<Brain>()
   const changed = (): void => { ctx.emit('llm/models-updated', PROVIDER) }
-  ctx.llm.registerAdapter([PROVIDER], new BrainAdapter(known, id => ctx.sessions.get(id)))
+  const live = createLive()
+  ctx.llm.registerAdapter([PROVIDER], new BrainAdapter(known, id => ctx.sessions.get(id), live, () => ctx.get('attachments' as never) as PictureStore | undefined))
+  // Without a web server (terminal, SDK) there is nobody to show live words to.
+  ctx.inject(['connection'] as never[], (child) => {
+    const host = child as unknown as { connection: { fetch: { register(route: LiveRoute): () => Promise<void> } } }
+    const { route, close } = liveRoute(live)
+    child.effect(() => host.connection.fetch.register(route))
+    child.effect(() => close)
+  })
   ctx.provide('cliAgents', createSetups())
   ctx.provide('brains', {
     register(brain, { isDefault = false } = {}) {

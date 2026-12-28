@@ -66,6 +66,8 @@ export interface AgentProgram<C extends AgentConfig> {
   name: string
   /** The usual program, such as `claude`. */
   program: string
+  /** It sees the pictures of a question. */
+  takesImages?: boolean
   /** The name of the API key in the harness's credentials, and the variable that hands it to the program. */
   key: { name: string; variable: string }
   answer(config: C, ...rest: Parameters<Brain['answer']>): ReturnType<Brain['answer']>
@@ -87,6 +89,7 @@ export function mountAgent<C extends AgentConfig>(ctx: Context, settings: AgentS
       off ??= ctx.brains.register({
         id: agent.id,
         name: agent.name,
+        ...(agent.takesImages === true ? { takesImages: true } : {}),
         models: async () => listModels(await current()).list,
         answer: async (question, out) => agent.answer(await current(), question, out),
       }, { isDefault: true })

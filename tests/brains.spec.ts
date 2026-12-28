@@ -5,10 +5,12 @@ import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deep
 import { createUserMessage, LlmAdapter, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import * as plugin from '../src/index.ts'
+import type { LiveMessage, LiveRoute } from '../src/live.ts'
 import { modelId, SESSION, STEP, type Brain, type BrainEnd, type BrainOut, type BrainQuestion } from '../src/index.ts'
 import { lastSession } from '../src/records.ts'
+import { setup } from './pretend.ts'
 
 /** Another model in the same chat, as DeepSeek would be. */
 class Other extends LlmAdapter {
@@ -179,4 +181,135 @@ it('a title is the first words of the person, and one that exists stays', async 
   }
   expect(await title('Generate the session title from this JSON array of human messages:\n[{"seq":1,"text":"Fix  the sum"}]')).toBe('Fix the sum')
   expect(await title('Update the session title from this JSON object:\n{"currentTitle":"Sum","messages":[{"seq":1,"text":"Fix"}]}')).toBe('Sum')
+})
+
+/** The web server's part: the plugin adds its route, the test follows it as the page does. */
+async function watched(...acts: Act[]) {
+  const c = await chat(...acts)
+  let route!: LiveRoute
+  c.ctx.provide('connection', { fetch: { register: (given: LiveRoute) => { route = given; return async () => {} } } })
+  await vi.waitFor(() => { expect(route).toBeDefined() })
+  const stop = new AbortController()
+  const response = await route.fetch(new Request(`http://dsh.internal${route.path}?chat=chat-1`, { signal: stop.signal }))
+  /** What the page shows for each saved record it has seen, as it changes. */
+  const shown: Array<{ after: number; text: string }> = []
+  const texts = new Map<number, string>()
+  void (async () => {
+    const decoder = new TextDecoder()
+    for await (const part of response.body!) {
+      for (const line of decoder.decode(part).split('\n').filter(line => line.startsWith('data: '))) {
+        const message = JSON.parse(line.slice(6)) as LiveMessage
+        const text = 'add' in message ? texts.get(message.after)! + message.add : message.text
+        texts.set(message.after, text)
+        shown.push({ after: message.after, text })
+      }
+    }
+  })()
+  return { ...c, shown, stop }
+}
+
+const later = () => new Promise(resolve => setTimeout(resolve, 100))
+
+/** Writes, takes a step, writes again. */
+const writing = (tells: boolean, seen?: () => void): Act => async (_question, out) => {
+  const write = async (...pieces: string[]) => { for (const piece of pieces) { if (tells) out.words?.(piece); await later() } }
+  out.session('native-1')
+  await write('I look ', 'first.')
+  seen?.()
+  out.step({ kind: 'said', id: 's1', text: 'I look first.', at: 1 })
+  out.step({ kind: 'call', id: 's2', call: 'c1', name: 'Bash', input: '{}', at: 2 })
+  out.step({ kind: 'result', id: 's3', call: 'c1', output: 'a.txt', at: 3 })
+  await write('One ', 'file.')
+  out.step({ kind: 'said', id: 's4', text: 'One file.', at: 4 })
+  return { ok: true, answer: 'One file.' }
+}
+
+it('shows its words while it writes them, and saves the chat as it would without', async () => {
+  let early: string[] = []
+  const c = await watched(writing(true, () => { early = c.shown.map(state => state.text) }))
+  await c.send('What is here?')
+  const quiet = await watched(writing(false))
+  await quiet.send('What is here?')
+  expect(early).toEqual(['I look ', 'I look first.'])
+  expect(c.shown.map(state => state.text)).toEqual(['I look ', 'I look first.', 'One ', 'One file.'])
+  // The words after the step belong to a later record, so the page drops the first ones when it gets that record.
+  expect(c.shown[2]!.after).toBeGreaterThan(c.shown[1]!.after)
+  expect(await saved(c.agent)).toEqual(await saved(quiet.agent))
+  expect(await saved(c.agent)).toEqual(['said I look first.', 'call Bash', 'result a.txt', 'answer One file.', 'end completed'])
+  expect(quiet.shown).toEqual([])
+  c.stop.abort()
+  quiet.stop.abort()
+})
+
+it('keeps what was being written at Stop, and drops it after a failure, as the harness does', async () => {
+  let started!: () => void
+  const running = new Promise<void>((resolve) => { started = resolve })
+  const c = await chat(async ({ signal }, out) => {
+    out.session('native-1')
+    out.words?.('Half an ans')
+    started()
+    await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }) })
+    return { ok: false, problem: 'stopped' }
+  }, async (_question, out) => {
+    out.session('native-1')
+    out.words?.('Another half')
+    return { ok: false, problem: 'It broke.' }
+  })
+  const done = c.idle()
+  c.say('Do it')
+  await running
+  c.agent.cancel({ kind: 'user' })
+  await done
+  expect(await saved(c.agent)).toEqual(['said Half an ans', 'end aborted'])
+  await c.send('Again')
+  expect(await saved(c.agent)).toEqual(['said Half an ans', 'end aborted', 'end error'])
+})
+
+it('Claude Code: its own text grows live, between its steps too, and is saved once each', async () => {
+  const claude = setup('workspace-write').brain
+  const c = await watched()
+  c.ctx.brains.register({ ...claude, id: 'pretend' })
+  c.agent.model.select({ provider: 'brain', model: modelId('pretend') })
+  await c.send('writes')
+  expect(c.shown.map(state => state.text)).toEqual(['I look ', 'I look first.', 'One ', 'One file.'])
+  expect(await saved(c.agent)).toEqual(['said I look first.', 'call Bash', 'result a.txt', 'answer One file.', 'end completed'])
+  c.stop.abort()
+})
+
+const picture = { type: 'image' as const, attachment: { attachmentId: `sha256:${'a'.repeat(64)}`, mediaType: 'image/png', bytes: 3, width: 4000, height: 1000, name: 'red.png' } }
+
+/** A chat with pictures, and what the harness's attachment store would give. */
+async function withPictures(takesImages: boolean, ...acts: Act[]) {
+  const c = await chat(...acts)
+  const targets: unknown[] = []
+  c.ctx.provide('attachments', { readImageRequest: async (_ref: unknown, target: unknown) => { targets.push(target); return { data: Buffer.from('red'), mediaType: 'image/jpeg' } } })
+  if (takesImages) {
+    const asked = c.asked
+    c.ctx.brains.register({ id: 'seeing', name: 'Seeing', takesImages: true, answer: (question, out) => { asked.push(question); return acts.shift()!(question, out) } })
+    c.agent.model.select({ provider: 'brain', model: modelId('seeing') })
+  }
+  const show = async (...content: unknown[]) => { const done = c.idle(); c.agent.followup(createUserMessage({ content: content as never, source: { kind: 'user' } })); await done }
+  return { ...c, targets, show }
+}
+
+it('passes the pictures of the message on, also without words, shrunk as the harness does', async () => {
+  const c = await withPictures(true, answers('Red.'), answers('Red again.'), async () => ({ ok: false, problem: 'gone', lost: true }), answers('I heard of a picture.'))
+  expect((await c.ctx.llm.resolveModelInfo('brain', modelId('seeing'))).inputModalities).toEqual(['text', 'image'])
+  await c.show({ type: 'text', text: 'What is it?' }, picture)
+  expect(c.asked[0]).toMatchObject({ text: 'What is it?', images: [{ mediaType: 'image/jpeg', data: Buffer.from('red').toString('base64') }] })
+  expect(c.targets[0]).toMatchObject({ width: 2000, height: 500 })
+  await c.show(picture)
+  expect(c.asked[1]).toMatchObject({ text: '', images: [{ mediaType: 'image/jpeg' }], resume: 'native-1' })
+  // A new private session hears where a picture was, and is not sent it again.
+  await c.send('Did you hear?')
+  expect(c.asked[3]!.images).toBeUndefined()
+  expect(c.asked[3]!.earlier).toContain('User: What is it?\n\n[picture]\n\nAssistant: Red.\n\nUser: [picture]')
+})
+
+it('an agent that does not say it takes pictures gets none, as a model without them', async () => {
+  const c = await withPictures(false, answers('Sorry.'))
+  expect((await c.ctx.llm.resolveModelInfo('brain', modelId('claude-code'))).inputModalities).toEqual(['text'])
+  await c.show({ type: 'text', text: 'What is it?' }, picture)
+  expect(c.asked[0]!.images).toBeUndefined()
+  expect(c.asked[0]!.text).toContain('image omitted')
 })
