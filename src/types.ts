@@ -53,3 +53,55 @@ export interface Brain {
   /** Resolves when the agent is done and nothing of it runs any more, also after `signal`. */
   answer(question: BrainQuestion, out: BrainOut): Promise<BrainEnd>
 }
+
+/** How an agent's program is doing on this computer. */
+export type AgentStatus =
+  | { kind: 'checking' }
+  | { kind: 'not-installed'; install: string }
+  | { kind: 'signed-out' }
+  /** `plan`: the plan in words, when the program says it. */
+  | { kind: 'signed-in'; plan?: string; apiKey?: boolean }
+  | { kind: 'error'; problem: string }
+
+/** What the settings page shows of one agent. */
+export interface AgentState {
+  status: AgentStatus
+  /** Still finding out; ask again soon. */
+  pending?: boolean
+  enabled: boolean
+  /** The model used when a chat names none; null: what the program itself uses. */
+  model: string | null
+  models: readonly BrainModel[]
+  /** The program chosen instead of `program`; null: `program`. */
+  command: string | null
+  program: string
+  /** Absent: a key cannot be kept here. `locked`: it is set outside and cannot be changed here. */
+  key?: { saved: boolean; locked: boolean }
+  /** A sign-in that runs (`url`), or why the last one did not work. */
+  signIn?: { url?: string; problem?: string }
+  canSave: boolean
+}
+
+export interface AgentChanges {
+  enabled?: boolean
+  model?: string | null
+  command?: string | null
+}
+
+/** What an agent's plugin adds on `ctx.cliAgents` so that a person can set it up. */
+export interface AgentSetup {
+  id: string
+  name: string
+  /** Answers at once, with what is known. */
+  state(): Promise<AgentState>
+  /** Asks the program again and waits for it. */
+  check(): Promise<void>
+  save(changes: AgentChanges): Promise<void>
+  setKey?(key: string): Promise<void>
+  removeKey?(): Promise<void>
+  signIn?: {
+    start(): Promise<void>
+    code(code: string): Promise<void>
+    cancel(): Promise<void>
+  }
+}

@@ -69,7 +69,7 @@ export async function answer(ctx: Context, config: ClaudeConfig, question: Brain
   const said = `${text(result?.['result'])} ${Array.isArray(result?.['errors']) ? result['errors'].map(String).join('; ') : ''} ${program.stderr()}`.trim()
   if (/No conversation found with session ID/i.test(said)) return { ok: false, problem: 'The earlier session of Claude Code is gone.', lost: true }
   if (limit !== undefined || /usage limit|rate limit|limit reached|credit balance|5-hour limit|weekly limit/i.test(said)) return { ok: false, problem: `The usage limit of your Claude account was reached${resetsAt(limit)}.` }
-  if (/not logged in|\/login|invalid api key|oauth token has expired|authentication_error|failed to authenticate/i.test(said)) return { ok: false, problem: 'Claude Code is not signed in. Run `claude` in a terminal on this computer and sign in, then try again.' }
+  if (/not logged in|\/login|invalid api key|oauth token has expired|authentication_error|failed to authenticate/i.test(said)) return { ok: false, problem: 'Claude Code is not signed in. Sign in under Settings > CLI agents, or run `claude auth login` on this computer, then try again.' }
   return { ok: false, problem: said === '' ? 'Claude Code stopped before it finished.' : `Claude Code stopped: ${said.slice(0, 500)}` }
 }
 

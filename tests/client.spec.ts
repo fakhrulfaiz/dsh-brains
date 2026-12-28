@@ -1,9 +1,12 @@
 /** The web part: saved steps become the harness's own tool rows. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConversationNodeDefinition } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { apply } from '../src/client/index.ts'
 import type { BrainStep } from '../src/index.ts'
+
+// The harness's controls bring their style sheets, which only its page can load.
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({}))
 
 const STEP = 'plugin:brains/step'
 type Definition = Omit<ConversationNodeDefinition<any>, 'match'> & { match: Record<string, (event: unknown) => { id: string; role: string } | null> }
@@ -11,7 +14,7 @@ type Definition = Omit<ConversationNodeDefinition<any>, 'match'> & { match: Reco
 /** The rows of a turn, the way the harness builds them. */
 function rows(steps: BrainStep[], isOver: boolean) {
   const definitions: Definition[] = []
-  apply({ uiConversation: { events: { register: (definition: Definition) => { definitions.push(definition) } } } } as unknown as Context)
+  apply({ inject: () => undefined, uiConversation: { events: { register: (definition: Definition) => { definitions.push(definition) } } } } as unknown as Context)
   const turn = { turn: 1, status: isOver ? 'closed' : 'open', end: { seq: 99, time: 99 } }
   return definitions.flatMap((definition) => {
     const contexts = new Map<string, any>()
@@ -53,4 +56,27 @@ it('what a helper does is below the call that started it', () => {
 it('a call that never ended is running while the turn is, and stopped after it', () => {
   expect(rows(edit, false)[0].data.root).toMatchObject({ phase: 'start' })
   expect(rows(edit, true)[0].data.root).toMatchObject({ isError: true, error: { code: 'interrupted' } })
+})
+
+it('adds the settings page only where the server can set an agent up', async () => {
+  const sections = async (response: () => Response): Promise<string[]> => {
+    const added: string[] = []
+    const settings = {
+      effect: (run: () => () => void) => { run() },
+      locale: { register: () => () => {}, bind: () => (key: string) => key },
+      slots: { inject: (slot: string, work: () => unknown) => { work(); added.push(slot); return () => {} }, register: () => undefined },
+    }
+    const fetch = vi.fn(async () => response())
+    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('document', { baseURI: 'http://localhost/', createElement: () => ({ remove() {} }), head: { append() {} } })
+    apply({ uiConversation: { events: { register: () => undefined } }, inject: (_: string[], work: (child: unknown) => void) => { work(settings) } } as unknown as Context)
+    await vi.waitFor(() => { expect(fetch).toHaveBeenCalled() })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    vi.unstubAllGlobals()
+    return added
+  }
+  // The core alone has no routes.
+  expect(await sections(() => new Response('not found', { status: 404 }))).toEqual([])
+  expect(await sections(() => Response.json({ agents: [] }))).toEqual([])
+  expect(await sections(() => Response.json({ agents: [{ id: 'claude-code' }] }))).toEqual(['settings.section', 'settings.section.icon'])
 })

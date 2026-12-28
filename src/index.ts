@@ -1,9 +1,11 @@
 /** DSH plugin: command-line agents, such as Claude Code, answer a chat themselves. In the code such an agent is a `Brain`. */
 import type { Context } from '@deepseek-ai/cordis'
 import { BrainAdapter, PROVIDER } from './adapter.ts'
+import { createSetups } from './setup.ts'
 import type { Brain } from './types.ts'
 
 export { modelId, parseModel, PROVIDER } from './adapter.ts'
+export { SetupError, type Setups } from './setup.ts'
 export { SESSION, STEP, type SessionRecord, type StepRecord } from './records.ts'
 export type * from './types.ts'
 
@@ -29,6 +31,7 @@ export function apply(ctx: Context): void {
   const defaults = new Set<Brain>()
   const changed = (): void => { ctx.emit('llm/models-updated', PROVIDER) }
   ctx.llm.registerAdapter([PROVIDER], new BrainAdapter(known, id => ctx.sessions.get(id)))
+  ctx.provide('cliAgents', createSetups())
   ctx.provide('brains', {
     register(brain, { isDefault = false } = {}) {
       const other = known.get(brain.id)

@@ -12,11 +12,11 @@ You pick it in the model menu, like any other model. It is not a subagent that d
 - **Its steps, in the harness's own look.** Read, Edit with its changes, Bash, and what its helpers do.
 - **Your permission counts.** The access mode of the chat decides what it may do (see below). Questions and approvals are the harness's own cards.
 - **Stop works.** Nothing of it keeps running.
-- **Your own Claude Code.** It uses the `claude` program and the sign-in that are on your computer. The plugin never sees or stores your sign-in.
+- **Your own Claude Code.** It uses the `claude` program and the sign-in that are on your computer. The plugin never reads or stores your sign-in.
 
 ## Install
 
-You need DeepSeek Harness `0.3.0-rc.4` or newer, Node 24, pnpm, and [Claude Code](https://code.claude.com/docs/en/setup), signed in (run `claude` once).
+You need DeepSeek Harness `0.4.0-rc.1` or newer, Node 24, pnpm, and [Claude Code](https://code.claude.com/docs/en/setup), signed in (in the web page, or run `claude` once).
 
 ```sh
 git clone https://github.com/fakhrulfaiz/dsh-cli-agents.git
@@ -26,6 +26,12 @@ dsh --profile web
 ```
 
 `pnpm install` also builds it. To take it out: `dsh plugin --profile web remove dsh-cli-agents`.
+
+## Set it up
+
+Open **Settings > CLI agents** in the web page. It shows whether Claude Code is installed and signed in, and you can sign in there.
+
+![Settings, CLI agents: Claude Code is signed in with a Pro plan](docs/images/settings.png)
 
 ## Use it
 
@@ -81,12 +87,22 @@ Good to know:
 
 ## Settings
 
-All optional, in the `cordis.patch.yml` of your profile:
+**Settings > CLI agents**, one card for Claude Code:
+
+- **On or off.** Off takes it out of the model menu.
+- **Sign in.** It runs `claude auth login`: you open the page it gives and paste the code back. There is no sign-out, because that would sign the whole computer out (`claude auth logout`).
+- **Model**, used when the chat names only "Claude Code".
+- **More:** the program, if it is not the `claude` on the PATH, and an API key. The key is kept in the harness's credentials as `CLI_AGENTS_CLAUDE_API_KEY` and is never shown again. It is not `ANTHROPIC_API_KEY`, so the key of the harness's own models never moves Claude Code off your plan.
+
+A change counts from the next answer, without a restart.
+
+The same can be written in the `cordis.patch.yml` of your profile, all optional:
 
 ```yaml
 - id: cli-agents-claude-code
   name: 'dsh-cli-agents/claude-code'
   config:
+    enabled: true              # false: not in the model menu
     command: claude            # the program, if it is not on the PATH
     model: sonnet              # when the chat names no model
     env:                       # more environment for the program
@@ -109,13 +125,14 @@ flowchart LR
   C -. may I? .-> B -. approval .-> H
 ```
 
-The package has three parts:
+The package has four parts:
 
 | Part | What it does |
 |---|---|
 | `dsh-cli-agents` | The core: a model provider named `brain` (the plugin's first name). It knows no agent by itself. |
 | `dsh-cli-agents/claude-code` | Claude Code, with the program on this computer. |
-| `dsh-cli-agents/client` | The web part: draws saved steps with the harness's own rows. |
+| `dsh-cli-agents/web` | The server side of the settings page. |
+| `dsh-cli-agents/client` | The web part: draws saved steps with the harness's own rows, and the settings page. |
 
 Claude Code keeps a private session per chat, and the plugin goes on in it. When another model answered in between, it is told what was said. When the private session is gone, or the chat is a fork, it gets the conversation so far, up to 20,000 characters. It is never asked twice for one message, because it may already have changed files.
 
@@ -141,7 +158,7 @@ export function apply(ctx) {
 }
 ```
 
-It is then in the model menu, and its steps show in the web page. The contract is [`src/types.ts`](src/types.ts).
+It is then in the model menu, and its steps show in the web page. To give it a card under Settings > CLI agents, also add its setup with `ctx.cliAgents.register(...)` (`AgentSetup` in the same file). The contract is [`src/types.ts`](src/types.ts).
 
 A host that starts Claude Code its own way, as [Agentry](https://github.com/fakhrulfaiz/agentry-web) does with sandboxes, registers its own `claude-code`; the one here then steps aside.
 

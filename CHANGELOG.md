@@ -2,8 +2,9 @@
 
 ## Unreleased
 
+- 2026-12-28: A settings page, **Settings > CLI agents**: see whether Claude Code is installed and signed in, sign in, switch it off, pick a model, name the program, keep an API key. New row `cli-agents-web`, new `enabled` setting. Changes count without a restart. The plugin now needs DeepSeek Harness 0.4.0-rc.1 or newer.
 - 2026-12-28: The plugin is now called `dsh-cli-agents` (before: `dsh-brains`), and its rows are `cli-agents` and `cli-agents-claude-code`. Take the old one out and add the new one. Saved chats and the model id `brain/claude-code` stay as they are.
-- 2026-12-28: Built and tested on DeepSeek Harness 0.4.0-rc.1; 0.3.0-rc.4 still works.
+- 2026-12-28: Built and tested on DeepSeek Harness 0.4.0-rc.1.
 
 - 2026-12-27: The package is now called `dsh-brains` (before: `@agentry/brains`). Change the name in your profile's `cordis.patch.yml`; saved chats stay as they are.
 - 2026-12-27: Works in any DeepSeek Harness, without Agentry. Claude Code is included, with the program and the sign-in of the computer: in the web page (model menu, steps, approvals, questions), in the terminal and from the SDK.

@@ -15,6 +15,9 @@ function setup(mode: string, services: Record<string, unknown> = {}, command?: s
   const all: Record<string, unknown> = { sandboxPolicy: { resolve: () => ({ mode }) }, workingDirectory: { get: () => tmpdir() }, ...services }
   const ctx = {
     effect: (run: () => unknown) => { run() },
+    on: () => undefined,
+    inject: () => undefined,
+    fiber: {},
     get: (name: string) => all[name],
     brains: { register: (given: Brain) => { brain = given; return () => undefined } },
     agents: { get: (id: string) => ({ id, session: { header: {} } }) },
